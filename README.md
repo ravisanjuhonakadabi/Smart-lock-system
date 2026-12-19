@@ -1,2 +1,143 @@
-# Smart-lock-system
-CIM SDP Project
+# Smart Lock System
+
+## 1. Project Overview
+
+This project implements a magnetic-pattern-based smart lock. A magnet is moved over a 3 × 3 pattern board. The TLE493D-P3B6 3D magnetic sensor measures the magnetic field along the X, Y and Z axes. The controller classifies the measured field against calibrated reference points and records recognized grid positions. When the entered sequence matches the stored pattern, the servo moves to the unlock position and the green LED is activated. An incorrect pattern triggers three red LED flashes.
+
+> **Implementation note:** This README is based on the uploaded `Smart_lock_system.ino` source. The code header identifies the controller as XMC1100. Confirm the exact development board, wiring and software package versions against the hardware actually used.
+
+## 2. Hardware Used
+
+The source code identifies or configures the following:
+
+- XMC1100 controller (as identified in the source-code header)
+- TLE493D-P3B6 3D magnetic sensor
+- SG90 servo motor
+- Green LED
+- Red LED
+- Magnet and 3 × 3 pattern-entry board
+- Suitable power supply and connecting wires
+
+## 3. Pin and Interface Configuration
+
+| Function | Code configuration |
+|---|---|
+| Magnetic sensor I²C address | `0x5D` |
+| Sensor power control | Pin `8` (`VDD_pin`) |
+| Servo signal | Pin `3` |
+| Green LED | Pin `5` |
+| Red LED | Pin `4` |
+| I²C clock | 400 kHz |
+| Serial baud rate | 115200 |
+
+The source code uses the controller's `Wire` interface for I²C. Confirm the physical SDA/SCL pins and the board-specific pin mapping from the board documentation before wiring. The source file does not define those physical pin numbers.
+
+## 4. Software and Dependencies
+
+### Header files used
+
+- `Wire.h` — I²C communication with the magnetic sensor.
+- `math.h` — mathematical functions, including square root.
+
+The code also uses Arduino core functions such as `pinMode()`, `digitalWrite()`, `millis()`, `delay()`, `delayMicroseconds()` and the `Serial` interface.
+
+### Software environment
+
+The source is written using Arduino-style C++ APIs. Use an Arduino-compatible IDE and the correct board support package for the actual XMC1100-based board used in the prototype.
+
+**Record the verified environment before final submission:**
+
+- IDE and version: **[Enter the version actually used]**
+- Board/package name and version: **[Enter the installed package and version]**
+- Operating system: **[Enter the computer OS/version]**
+- Additional libraries installed: **[List only libraries actually installed; the uploaded sketch directly includes `Wire.h` and `math.h`]**
+
+Do not assume a separate TLE493D library is required: this sketch communicates with the sensor directly using `Wire`.
+
+## 5. Pattern Configuration
+
+The code stores a six-position reference sequence:
+
+`1 → 5 → 9 → 8 → 7 → 3`
+
+The 3 × 3 grid is numbered:
+
+```text
+1  2  3
+4  5  6
+7  8  9
+```
+
+The program contains 25 calibrated magnetic reference points: nine grid-cell references and sixteen transit references. Transit references help distinguish movement between cells from a valid cell position. The calibration values in the sketch are specific to the setup in which they were measured; recalibration may be needed if the sensor, board, magnet or physical arrangement changes.
+
+## 6. Working Principle
+
+1. The controller starts serial communication and initializes the sensor over I²C.
+2. The program calculates acceptance radii for the stored magnetic references.
+3. The user sends `B` through the Serial Monitor to begin pattern entry.
+4. The sensor is sampled at the configured interval and returns X, Y and Z readings.
+5. The readings are smoothed and compared with the calibrated cell and transit references.
+6. Valid grid positions are recorded once, subject to the movement-neighbour rule.
+7. The user sends `S` to submit the entered sequence, or the 10-second entry timeout submits it automatically.
+8. The entered sequence is compared with the stored six-position sequence.
+9. A match activates the unlock action; a mismatch produces the error indication.
+
+## 7. Serial Commands
+
+| Command | Function |
+|---|---|
+| `B` | Begin a new pattern entry |
+| `S` | Submit the current pattern |
+| `R` | Lock the system and reset pattern entry |
+| `U` | Test the unlock/servo action |
+| `L` | Test the lock/servo action |
+
+Commands are accepted in uppercase or lowercase.
+
+## 8. Output Behaviour
+
+- **Correct pattern:** The servo is commanded to the 90-degree position using 2000 μs pulses, then the green LED is turned on. Serial output reports access granted.
+- **Incorrect pattern:** The red LED flashes three times. The servo is not commanded to unlock by the incorrect-pattern branch.
+- **Lock command:** The green LED is switched off and the servo is commanded to the 0-degree position using 1000 μs pulses.
+- **Diagnostics:** When enabled in the source, X/Y/Z values, nearest reference and distance are printed periodically.
+
+The servo pulse train is generated by the sketch for the configured movement duration. Verify servo power, common ground and mechanical travel with the actual hardware.
+
+## 9. Important Source-Code Settings
+
+The sketch defines settings including:
+
+- `SAMPLE_INTERVAL_MS` — sensor sampling interval (5 ms).
+- `MAX_ENTRY_TIME_MS` — maximum pattern-entry duration (10,000 ms).
+- `SMOOTH_N` — moving-average buffer length (2 samples).
+- `MIN_DWELL_SAMPLES` — consecutive samples required to confirm a cell (2).
+- `NO_MAGNET_MT` — threshold used to identify the no-magnet condition.
+- `savedPattern[]` — stored reference pattern.
+
+These values are defined in the source code and can be adjusted only after testing and recalibration.
+
+## 10. Repository Contents
+
+```text
+Smart-lock-system/
+├── Smart_lock_system/
+│   └── Smart_lock_system.ino
+├── README.md
+├── PROCEDURAL_DOCUMENT.md
+└── EXECUTION_GUIDE.md
+```
+
+The two documentation files shown above should be added to the repository after review.
+
+## 11. Limitations and Verification Items
+
+- The calibrated reference values depend on the physical sensor and magnet arrangement.
+- The source code reports sensor initialization and I²C read errors through the Serial Monitor; verify the wiring if these occur.
+- Confirm the actual board model and its SDA/SCL pin mapping.
+- Confirm the installed IDE and board-package versions and record them above.
+- Confirm the power arrangement and wiring for the servo and LEDs against the prototype.
+- Test the complete pattern-entry and lock/unlock behaviour on the actual hardware before the demonstration.
+
+## 12. Authoritative Project Source
+
+The main implementation is `Smart_lock_system/Smart_lock_system.ino` in this repository.
